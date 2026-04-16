@@ -8,8 +8,8 @@ class Trader:
         self.product = 'INTARIAN_PEPPER_ROOT'
         self.pos_limit = 80
         
-        self.window = 3
-        self.span = 2
+        self.window = 2
+        self.span = 3
         self.alpha = 2 / (self.span + 1)
         
         # EXACT Coefficients provided
@@ -26,7 +26,7 @@ class Trader:
         self.c_ema_div_z = -1.354822
         self.c_ema_sq_signed = -0.093044
         
-        self.risk_factor = 0.01
+        self.risk_factor = 0.0
 
     def run(self, state: TradingState) -> tuple[Dict[str, List[Order]], int, str]:
         result = {}
@@ -86,8 +86,31 @@ class Trader:
 
             expected_fair_price = mid_price
             
+            # 5. GENERATE PREDICTION (Progressive Warm-up)
+            current_memory_len = len(trader_state["obi_hist"])
+            
+            # Start predicting after just 15 ticks instead of 100
+            # if current_memory_len >= 15:
+            #     # Numpy will automatically calculate mean/std on whatever length the list currently is
+            #     obi_mean = np.mean(trader_state["obi_hist"])
+            #     obi_std = np.std(trader_state["obi_hist"], ddof=1) + 1e-8
+                
+            #     div_mean = np.mean(trader_state["div_hist"])
+            #     div_std = np.std(trader_state["div_hist"], ddof=1) + 1e-8
+
+            #     obi_z = (obi_l1 - obi_mean) / obi_std
+            #     div_z = (current_div - div_mean) / div_std
+            #     div_sq_signed = np.sign(div_z) * (div_z ** 2)
+
+            #     pred_bps = (self.intercept + 
+            #                 (self.c_obi_z * obi_z) + 
+            #                 (self.c_ema_div_z * div_z) + 
+            #                 (self.c_ema_sq_signed * div_sq_signed))
+                
+            #     expected_fair_price = mid_price * (1 + (pred_bps / 10000))
+
             # 5. GENERATE PREDICTION (Wait for 100 ticks to avoid NaN equivalent)
-            if len(trader_state["obi_hist"]) >= self.window:
+            if len(trader_state["obi_hist"]) >= min(15, self.window):
                 # ddof=1 forces numpy to match pandas exactly
                 obi_mean = np.mean(trader_state["obi_hist"])
                 obi_std = np.std(trader_state["obi_hist"], ddof=1) + 1e-8
@@ -130,13 +153,15 @@ class Trader:
             our_bid_price = int(round(expected_fair_price - margin - skew))
             our_ask_price = int(round(expected_fair_price + margin - skew))
 
-            # 7. DYNAMIC SPREAD CROSSING (The "Thousands" Engine)
-            # If the model predicts a massive jump, 'our_bid_price' will naturally 
-            # calculate to be HIGHER than the 'best_ask'. 
-            # In Prosperity, sending a limit buy order higher than the current ask 
-            # automatically acts as a Market Order, sweeping the book to get you in.
             
-            # (No min/max clamps needed here anymore. Trust the math.)
+
+            # # 7. DYNAMIC SPREAD CROSSING (The "Thousands" Engine)
+            # # If the model predicts a massive jump, 'our_bid_price' will naturally 
+            # # calculate to be HIGHER than the 'best_ask'. 
+            # # In Prosperity, sending a limit buy order higher than the current ask 
+            # # automatically acts as a Market Order, sweeping the book to get you in.
+            
+            # # (No min/max clamps needed here anymore. Trust the math.)
 
             # 8. EXECUTION SIZING (Max allowed by pos_limit)
             orders: List[Order] = []
