@@ -132,7 +132,7 @@ class Trader:
                             (self.c_ema_sq_signed * div_sq_signed))
                 
                 # Convert basis points to price delta
-                expected_fair_price = mid_price * (1 + (pred_bps / 10000))
+                expected_fair_price = mid_price * (1 + (pred_bps * 1.0716/ 10000)) # Included 1.0716 coz statistics told Im underpredicting
 
             # # 6. PASSIVE QUOTING LOGIC
             # margin = current_half_spread
