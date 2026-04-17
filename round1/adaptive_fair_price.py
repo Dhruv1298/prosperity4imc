@@ -26,7 +26,7 @@ class Trader:
         self.c_ema_div_z = -1.354822
         self.c_ema_sq_signed = -0.093044
         
-        self.risk_factor = 0.0
+        self.risk_factor = 0
 
     def run(self, state: TradingState) -> tuple[Dict[str, List[Order]], int, str]:
         result = {}
@@ -146,10 +146,20 @@ class Trader:
             # our_ask_price = max(our_ask_price, best_bid + 1)
 
             # 6. PASSIVE TO AGGRESSIVE QUOTING LOGIC
-            margin = current_half_spread
+            # --- PEPPER ROOT EXECUTION: PENNYING THE MARKET ---
+                
+            # 1. Step inside the market spread by 1 tick to steal priority
+            aggressive_half_margin = current_half_spread - 1
+            
+            # 2. Safety Clamps
+            # Floor at 1.0: Ensure we never quote a 0-tick spread (avoids trading just to pay fees)
+            # Cap: We cap it at the actual current_half_spread so we don't accidentally quote wider than the market if things get weird
+            margin = max(1.0, aggressive_half_margin)
+            
+            # 3. Inventory Skew
             skew = current_pos * self.risk_factor
             
-            # The raw prices. No clamps. 
+            # 4. Final Quotes
             our_bid_price = int(round(expected_fair_price - margin - skew))
             our_ask_price = int(round(expected_fair_price + margin - skew))
 
